@@ -8,7 +8,9 @@ const AITHOUSES = [
   { id: "B2", onoma: "Αίθουσα Β2", orofos: 2, xoritikotita: 2,
     exoplismos: ["Πρίζες"], kratimenes: ["09:00", "10:00"] },
   { id: "G1", onoma: "Αίθουσα Γ1", orofos: 3, xoritikotita: 10,
-    exoplismos: ["Πρίζες", "Προτζέκτορας", "Οθόνη"], kratimenes: ["13:00", "14:00", "17:00"] }
+    exoplismos: ["Πρίζες", "Προτζέκτορας", "Οθόνη"], kratimenes: ["13:00", "14:00", "17:00"] },
+  { id: "G2", onoma: "Αίθουσα Γ2", orofos: 3, xoritikotita: 4,
+    exoplismos: ["Πρίζες"], kratimenes: ["09:00", "10:00"] },
 ];
 
 const ORES = ["09:00", "10:00", "11:00", "12:00", "13:00", "14:00",
