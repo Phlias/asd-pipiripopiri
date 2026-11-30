@@ -44,6 +44,12 @@
       </div>
 
       <div class="field">
+        <label for="k-email">Email</label>
+        <input type="email" id="k-email" required name="email" autocomplete="email" aria-describedby="k-email-error">
+        <p class="error" id="k-email-error"></p>
+      </div>
+
+      <div class="field">
         <label for="k-mitroo">Αριθμός μητρώου</label>
         <input type="text" id="k-mitroo" required name="mitroo" inputmode="numeric" maxlength="10" autocomplete="off" aria-describedby="k-mitroo-hint k-mitroo-error">
         <p class="hint" id="k-mitroo-hint">Μόνο ψηφία.</p>
@@ -82,6 +88,10 @@
       <p class="form-message" id="minima-forma"></p>
       <button type="submit">Επιβεβαίωση</button>
     </form>
+
+    <div role="alert">
+      <p class="form-message" id="minima-server"></p>
+    </div>
 
     <section id="epivevaiosi" class="confirmation" aria-labelledby="epivevaiosi-titlos" hidden>
       <h2 id="epivevaiosi-titlos" tabindex="-1" aria-describedby="epivevaiosi-keimeno">Η κράτηση καταχωρήθηκε</h2>
