@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Κράτηση αίθουσας – Βιβλιοθήκη Πανεπιστημίου</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Μετάβαση στο περιεχόμενο</a>
+
+  <header class="site-header">
+    <p class="site-title">Βιβλιοθήκη Πανεπιστημίου</p>
+    <nav aria-label="Κύρια πλοήγηση">
+      <ul class="nav-list">
+        <li><a href="index.html">Αίθουσες μελέτης</a></li>
+        <li><a href="kratisi.html" aria-current="page">Κράτηση</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <h1>Κράτηση αίθουσας</h1>
+    <p>Συμπλήρωσε τα στοιχεία της κράτησης. Όλα τα πεδία είναι υποχρεωτικά.</p>
+
+    <section aria-labelledby="sinopsi-titlos" class="summary">
+      <h2 id="sinopsi-titlos">Επιλεγμένη αίθουσα</h2>
+      <div id="sinopsi" aria-live="polite"></div>
+    </section>
+
+    <form id="forma-kratisis" class="booking-form" aria-labelledby="forma-titlos" novalidate>
+      <h2 id="forma-titlos">Στοιχεία κράτησης</h2>
+
+      <div class="field">
+        <label for="k-aithousa">Αίθουσα</label>
+        <select id="k-aithousa" required name="aithousa" aria-describedby="k-aithousa-error"></select>
+        <p class="error" id="k-aithousa-error"></p>
+      </div>
+
+      <div class="field">
+        <label for="k-onoma">Ονοματεπώνυμο</label>
+        <input type="text" id="k-onoma" required name="onoma" autocomplete="name" aria-describedby="k-onoma-error">
+        <p class="error" id="k-onoma-error"></p>
+      </div>
+
+      <div class="field">
+        <label for="k-mitroo">Αριθμός μητρώου</label>
+        <input type="text" id="k-mitroo" required name="mitroo" inputmode="numeric" maxlength="10" autocomplete="off" aria-describedby="k-mitroo-hint k-mitroo-error">
+        <p class="hint" id="k-mitroo-hint">Μόνο ψηφία.</p>
+        <p class="error" id="k-mitroo-error"></p>
+      </div>
+
+      <div class="field">
+        <label for="k-imerominia">Ημερομηνία</label>
+        <input type="date" id="k-imerominia" required name="imerominia" aria-describedby="k-imerominia-error">
+        <p class="error" id="k-imerominia-error"></p>
+      </div>
+
+      <div class="field">
+        <label for="k-ora">Ώρα έναρξης</label>
+        <select id="k-ora" required name="ora" aria-describedby="k-ora-error"></select>
+        <p class="error" id="k-ora-error"></p>
+      </div>
+
+      <div class="field">
+        <label for="k-diarkeia">Διάρκεια</label>
+        <select id="k-diarkeia" required name="diarkeia" aria-describedby="k-diarkeia-hint k-diarkeia-error">
+          <option value="1">1 ώρα</option>
+          <option value="2">2 ώρες</option>
+          <option value="3">3 ώρες</option>
+        </select>
+        <p class="hint" id="k-diarkeia-hint">Οι αίθουσες κλείνουν στις 21:00.</p>
+        <p class="error" id="k-diarkeia-error"></p>
+      </div>
+
+      <div class="field">
+        <label for="k-atoma">Αριθμός ατόμων (1 έως 10)</label>
+        <input type="number" id="k-atoma" required name="atoma" min="1" max="10" value="1" aria-describedby="k-atoma-error">
+        <p class="error" id="k-atoma-error"></p>
+      </div>
+
+      <p class="form-message" id="minima-forma"></p>
+      <button type="submit">Επιβεβαίωση</button>
+    </form>
+
+    <section id="epivevaiosi" class="confirmation" aria-labelledby="epivevaiosi-titlos" hidden>
+      <h2 id="epivevaiosi-titlos" tabindex="-1" aria-describedby="epivevaiosi-keimeno">Η κράτηση καταχωρήθηκε</h2>
+      <p id="epivevaiosi-keimeno"></p>
+      <p><a class="btn" href="index.html">Πίσω στις αίθουσες</a></p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>Εργασία για το μάθημα Αξιολόγηση Διεπαφών. Τα δεδομένα είναι ψεύτικα.</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

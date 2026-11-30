@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Αίθουσες μελέτης – Βιβλιοθήκη Πανεπιστημίου</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Μετάβαση στο περιεχόμενο</a>
+
+  <header class="site-header">
+    <p class="site-title">Βιβλιοθήκη Πανεπιστημίου</p>
+    <nav aria-label="Κύρια πλοήγηση">
+      <ul class="nav-list">
+        <li><a href="index.html" aria-current="page">Αίθουσες μελέτης</a></li>
+        <li><a href="kratisi.html">Κράτηση</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <h1>Αίθουσες μελέτης</h1>
+    <p>Επίλεξε ημερομηνία, ώρα και αριθμό ατόμων για να δεις ποιες αίθουσες είναι διαθέσιμες.</p>
+
+    <section aria-labelledby="filtra-titlos" class="filters" role="search">
+      <h2 id="filtra-titlos">Αναζήτηση</h2>
+
+      <div class="field">
+        <label for="imerominia">Ημερομηνία</label>
+        <input type="date" id="imerominia" name="imerominia" aria-describedby="imerominia-error" required>
+        <p class="error" id="imerominia-error"></p>
+      </div>
+
+      <div class="field">
+        <label for="ora">Ώρα έναρξης</label>
+        <select id="ora" name="ora"></select>
+      </div>
+
+      <div class="field">
+        <label for="atoma">Αριθμός ατόμων (1 έως 10)</label>
+        <input type="number" id="atoma" name="atoma" min="1" max="10" value="1" aria-describedby="atoma-error" required>
+        <p class="error" id="atoma-error"></p>
+      </div>
+
+      <button type="button" id="anazitisi">Αναζήτηση</button>
+    </section>
+
+    <section aria-labelledby="apotelesmata-titlos">
+      <h2 id="apotelesmata-titlos">Αποτελέσματα</h2>
+      <p id="plithos"></p>
+      <ul class="rooms" id="lista-aithouson"></ul>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>Εργασία για το μάθημα Αξιολόγηση Διεπαφών. Τα δεδομένα είναι ψεύτικα.</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
