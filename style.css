@@ -9,6 +9,7 @@
   --ok-bg: #e3f4e8;
   --bad-text: #8f0c0c;
   --bad-bg: #fbe6e4;
+  --hint: #3d4852;
   --focus: #0b57d0;
 }
 
@@ -28,9 +29,14 @@ body {
 a:focus-visible,
 button:focus-visible,
 input:focus-visible,
-select:focus-visible {
+select:focus-visible,
+h2:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
+}
+
+main:focus {
+  outline: none;
 }
 
 .skip-link {
@@ -134,8 +140,14 @@ select {
   border-radius: 4px;
 }
 
-input[aria-invalid="true"] {
+input[aria-invalid="true"],
+select[aria-invalid="true"] {
   border-color: var(--bad-text);
+}
+
+.hint {
+  margin: 0.25rem 0 0;
+  color: var(--hint);
 }
 
 .error {
@@ -211,6 +223,49 @@ button:hover,
   background: var(--bad-bg);
 }
 
+.summary {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.summary h2 {
+  margin-top: 0;
+}
+
+.summary p {
+  margin: 0.25rem 0;
+}
+
+.booking-form {
+  max-width: 36rem;
+}
+
+.form-message {
+  margin: 0 0 1rem;
+  font-weight: bold;
+  color: var(--bad-text);
+}
+
+.form-message:empty {
+  display: none;
+}
+
+.confirmation {
+  max-width: 36rem;
+  background: var(--ok-bg);
+  border: 2px solid var(--ok-text);
+  border-radius: 6px;
+  padding: 1rem;
+}
+
+.confirmation h2 {
+  margin-top: 0;
+  color: var(--ok-text);
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -237,7 +292,7 @@ button:hover,
 @media (min-width: 48rem) {
   .filters {
     display: grid;
-    grid-template-columns: repeat(3, 1fr) auto;
+    grid-template-columns: repeat(3, 1fr);
     gap: 1rem;
     align-items: start;
   }
@@ -246,8 +301,12 @@ button:hover,
     grid-column: 1 / -1;
   }
 
-  .field {
+  .filters .field {
     margin-bottom: 0;
+  }
+
+  .filters .field-wide {
+    grid-column: span 2;
   }
 
   .filters button {

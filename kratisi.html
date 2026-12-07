@@ -38,6 +38,16 @@
       </div>
 
       <div class="field">
+        <label for="k-typos">Τύπος κράτησης</label>
+        <select id="k-typos" required name="typos" aria-describedby="k-typos-hint k-typos-error">
+          <option value="private">Ολόκληρη η αίθουσα</option>
+          <option value="shared">Θέσεις σε κοινή αίθουσα</option>
+        </select>
+        <p class="hint" id="k-typos-hint">Ολόκληρη η αίθουσα: κανείς άλλος δεν μπορεί να κρατήσει την ίδια ώρα. Κοινή αίθουσα: κρατάς μόνο τις θέσεις που δηλώνεις και άλλοι μπορούν να κρατήσουν τις υπόλοιπες.</p>
+        <p class="error" id="k-typos-error"></p>
+      </div>
+
+      <div class="field">
         <label for="k-onoma">Ονοματεπώνυμο</label>
         <input type="text" id="k-onoma" required name="onoma" autocomplete="name" aria-describedby="k-onoma-error">
         <p class="error" id="k-onoma-error"></p>

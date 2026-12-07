@@ -27,7 +27,10 @@ ROOMS = [
     {"id": "G2", "onoma": "Αίθουσα Γ2", "orofos": 3, "xoritikotita": 4,
      "exoplismos": ["Πρίζες"]},
 ]
-ROOM_IDS = {room["id"] for room in ROOMS}
+ROOMS_BY_ID = {room["id"]: room for room in ROOMS}
+
+# private = κρατάς ολόκληρη την αίθουσα, shared = κρατάς μόνο θέσεις σε κοινή αίθουσα
+MODES = ("private", "shared")
 
 DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 TIME_RE = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")
@@ -42,27 +45,57 @@ app.config["MAX_CONTENT_LENGTH"] = 10 * 1024  # αιτήματα μεγαλύτ�
 
 
 def get_db():
-    conn = sqlite3.connect(DB_PATH)
+    # isolation_level=None: τις συναλλαγές (BEGIN/COMMIT) τις ορίζουμε εμείς.
+    conn = sqlite3.connect(DB_PATH, timeout=10, isolation_level=None)
     conn.row_factory = sqlite3.Row
     return conn
 
 
-def init_db():
-    with closing(get_db()) as conn, conn:
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS bookings (
-                id         INTEGER PRIMARY KEY AUTOINCREMENT,
-                room       TEXT NOT NULL,
-                date       TEXT NOT NULL,
-                time       TEXT NOT NULL,
-                name       TEXT NOT NULL,
-                email      TEXT NOT NULL,
-                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                UNIQUE (room, date, time)
-            )
-            """
+def create_table(conn):
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS bookings (
+            id         INTEGER PRIMARY KEY AUTOINCREMENT,
+            room       TEXT NOT NULL,
+            date       TEXT NOT NULL,
+            time       TEXT NOT NULL,
+            name       TEXT NOT NULL,
+            email      TEXT NOT NULL,
+            people     INTEGER NOT NULL DEFAULT 1,
+            mode       TEXT NOT NULL DEFAULT 'private' CHECK (mode IN ('private', 'shared')),
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )
+        """
+    )
+
+
+def init_db():
+    with closing(get_db()) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            columns = [row["name"] for row in conn.execute("PRAGMA table_info(bookings)")]
+            if columns and "mode" not in columns:
+                # Παλιά βάση (μία κράτηση ανά αίθουσα και ώρα): μετατροπή στο νέο σχήμα.
+                # Οι παλιές κρατήσεις γίνονται private με 1 άτομο.
+                conn.execute("ALTER TABLE bookings RENAME TO bookings_old")
+                create_table(conn)
+                conn.execute(
+                    "INSERT INTO bookings (id, room, date, time, name, email, created_at) "
+                    "SELECT id, room, date, time, name, email, created_at FROM bookings_old"
+                )
+                conn.execute("DROP TABLE bookings_old")
+            else:
+                create_table(conn)
+            # Δεύτερη δικλείδα: το πολύ μία private κράτηση ανά αίθουσα και ώρα.
+            conn.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS one_private_per_slot "
+                "ON bookings (room, date, time) WHERE mode = 'private'"
+            )
+            conn.execute("COMMIT")
+        except Exception:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
+            raise
 
 
 def is_valid_date(value):
@@ -85,6 +118,33 @@ def make_code(booking_id):
 
 def error(message, status):
     return jsonify(error=message), status
+
+
+def slot_summary(rows, capacity):
+    """Κατάσταση μιας αίθουσας για μία ημερομηνία και ώρα, από τις κρατήσεις της."""
+    has_private = any(row["mode"] == "private" for row in rows)
+    taken = sum(row["people"] for row in rows if row["mode"] == "shared")
+    return {
+        "free": len(rows) == 0,
+        "private": has_private,
+        "seats_left": 0 if has_private else max(capacity - taken, 0),
+    }
+
+
+def conflict_message(mode, people, capacity, rows):
+    """Επιστρέφει μήνυμα αν η νέα κράτηση δεν χωράει, αλλιώς None."""
+    state = slot_summary(rows, capacity)
+    if mode == "private":
+        if state["private"]:
+            return "Η αίθουσα είναι ήδη κρατημένη εκείνη την ώρα."
+        if rows:
+            return "Η αίθουσα έχει ήδη κρατημένες θέσεις εκείνη την ώρα, οπότε δεν μπορεί να κρατηθεί ολόκληρη."
+        return None
+    if state["private"]:
+        return "Η αίθουσα είναι κρατημένη ολόκληρη εκείνη την ώρα."
+    if people > state["seats_left"]:
+        return "Δεν υπάρχουν αρκετές ελεύθερες θέσεις (ελεύθερες: %d)." % state["seats_left"]
+    return None
 
 
 @app.errorhandler(HTTPException)
@@ -120,14 +180,16 @@ def api_rooms():
 
     with closing(get_db()) as conn:
         rows = conn.execute(
-            "SELECT room FROM bookings WHERE date = ? AND time = ?", (date, time)
+            "SELECT room, mode, people FROM bookings WHERE date = ? AND time = ?", (date, time)
         ).fetchall()
-    busy = {row["room"] for row in rows}
+    rows_by_room = {}
+    for row in rows:
+        rows_by_room.setdefault(row["room"], []).append(row)
 
     result = []
     for room in ROOMS:
         item = dict(room)
-        item["free"] = room["id"] not in busy
+        item.update(slot_summary(rows_by_room.get(room["id"], []), room["xoritikotita"]))
         result.append(item)
     return jsonify(result)
 
@@ -136,7 +198,8 @@ def api_rooms():
 def list_bookings():
     with closing(get_db()) as conn:
         rows = conn.execute(
-            "SELECT id, room, date, time, name FROM bookings ORDER BY date, time, room"
+            "SELECT id, room, date, time, name, people, mode FROM bookings "
+            "ORDER BY date, time, room, id"
         ).fetchall()
     return jsonify([
         {
@@ -145,6 +208,8 @@ def list_bookings():
             "date": row["date"],
             "time": row["time"],
             "name": row["name"],
+            "people": row["people"],
+            "mode": row["mode"],
         }
         for row in rows
     ])
@@ -156,14 +221,17 @@ def create_booking():
     if not isinstance(data, dict):
         return error("Το αίτημα πρέπει να είναι JSON με τα πεδία room, date, time, name, email.", 400)
 
-    room = data.get("room")
+    room_id = data.get("room")
     date = data.get("date")
     time = data.get("time")
     name = data.get("name")
     email = data.get("email")
+    mode = data.get("mode", "private")  # προαιρετικό: χωρίς mode η κράτηση είναι ολόκληρη η αίθουσα
+    people = data.get("people", 1)  # προαιρετικό: χωρίς people θεωρείται 1 άτομο
 
-    if not isinstance(room, str) or room not in ROOM_IDS:
+    if not isinstance(room_id, str) or room_id not in ROOMS_BY_ID:
         return error("Η αίθουσα δεν υπάρχει.", 400)
+    room = ROOMS_BY_ID[room_id]
     if not is_valid_date(date):
         return error("Η ημερομηνία δεν είναι έγκυρη. Χρησιμοποίησε τη μορφή ΕΕΕΕ-ΜΜ-ΗΗ.", 400)
     if not is_valid_time(time):
@@ -178,18 +246,43 @@ def create_booking():
     email = email.strip()
     if len(email) > MAX_EMAIL or not EMAIL_RE.fullmatch(email):
         return error("Το email δεν είναι έγκυρο.", 400)
+    if not isinstance(mode, str) or mode not in MODES:
+        return error("Ο τύπος κράτησης δεν είναι έγκυρος (private ή shared).", 400)
+    if isinstance(people, bool) or not isinstance(people, int) or people < 1:
+        return error("Ο αριθμός ατόμων πρέπει να είναι ακέραιος αριθμός τουλάχιστον 1.", 400)
+    if people > room["xoritikotita"]:
+        return error("Η αίθουσα χωράει έως %d άτομα." % room["xoritikotita"], 400)
 
+    # BEGIN IMMEDIATE: κλειδώνει τη βάση για εγγραφή, ώστε ο έλεγχος και η εισαγωγή
+    # να γίνονται χωρίς να παρεμβάλλεται άλλη κράτηση.
     with closing(get_db()) as conn:
+        conn.execute("BEGIN IMMEDIATE")
         try:
-            with conn:
+            rows = conn.execute(
+                "SELECT mode, people FROM bookings WHERE room = ? AND date = ? AND time = ?",
+                (room_id, date, time),
+            ).fetchall()
+            message = conflict_message(mode, people, room["xoritikotita"], rows)
+            if message is None:
                 cursor = conn.execute(
-                    "INSERT INTO bookings (room, date, time, name, email) VALUES (?, ?, ?, ?, ?)",
-                    (room, date, time, name, email),
+                    "INSERT INTO bookings (room, date, time, name, email, people, mode) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (room_id, date, time, name, email, people, mode),
                 )
+                booking_id = cursor.lastrowid
+                conn.execute("COMMIT")
+            else:
+                conn.execute("ROLLBACK")
         except sqlite3.IntegrityError:
+            conn.execute("ROLLBACK")
             return error("Η αίθουσα είναι ήδη κρατημένη εκείνη την ώρα.", 409)
-        booking_id = cursor.lastrowid
+        except Exception:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
+            raise
 
+    if message is not None:
+        return error(message, 409)
     return jsonify(code=make_code(booking_id), message="Η κράτηση καταχωρήθηκε."), 201
 
 

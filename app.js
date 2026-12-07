@@ -20,6 +20,9 @@ const ORA_KLEISIMATOS = 21;
 const XRONOS_APANTISIS = 5000;
 const EMAIL_REGEX = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
+/* Τύπος κράτησης: private = ολόκληρη η αίθουσα, shared = θέσεις σε κοινή αίθουσα. */
+const KEIMENO_TYPOU = { private: "ολόκληρη αίθουσα", shared: "κοινή αίθουσα" };
+
 /* ---------- Κοινές συναρτήσεις ---------- */
 
 function simerinimeromino() {
@@ -60,6 +63,10 @@ function gemismaOron(select) {
   });
 }
 
+function egkyrosTypos(timi) {
+  return timi === "shared" ? "shared" : "private";
+}
+
 /* ---------- Επικοινωνία με τον server ---------- */
 
 /* Επιστρέφει { diathesimos: true, status, dedomena } όταν ο server απαντά με JSON.
@@ -91,16 +98,20 @@ function minimaApoServer(dedomena) {
   return "Ο server απάντησε με σφάλμα. Δοκίμασε ξανά.";
 }
 
-/* Η λίστα του αρχείου, στην ίδια μορφή με την απάντηση του server (με πεδίο free). */
+/* Η λίστα του αρχείου, στην ίδια μορφή με την απάντηση του server.
+   Στην επίδειξη μια κρατημένη ώρα σημαίνει ότι η αίθουσα είναι κρατημένη ολόκληρη. */
 function aithousesEpideixis(ora) {
   return AITHOUSES.map(function (a) {
+    const eleftheri = a.kratimenes.indexOf(ora) === -1;
     return {
       id: a.id,
       onoma: a.onoma,
       orofos: a.orofos,
       xoritikotita: a.xoritikotita,
       exoplismos: a.exoplismos,
-      free: a.kratimenes.indexOf(ora) === -1
+      free: eleftheri,
+      private: !eleftheri,
+      seats_left: eleftheri ? a.xoritikotita : 0
     };
   });
 }
@@ -118,12 +129,18 @@ function kratimeniStinEpideixi(aithousa, ora, diarkeia) {
 
 /* ---------- Σελίδα index.html ---------- */
 
-function katastasi(aithousa, atoma) {
-  if (!aithousa.free) {
+function katastasi(aithousa, atoma, typos) {
+  if (aithousa.private) {
     return { diathesimi: false, keimeno: "Κατειλημμένη" };
+  }
+  if (typos === "private" && !aithousa.free) {
+    return { diathesimi: false, keimeno: "Υπάρχουν κρατημένες θέσεις" };
   }
   if (atoma > aithousa.xoritikotita) {
     return { diathesimi: false, keimeno: "Δεν χωράει τόσα άτομα" };
+  }
+  if (typos === "shared" && aithousa.seats_left < atoma) {
+    return { diathesimi: false, keimeno: "Δεν υπάρχουν αρκετές θέσεις" };
   }
   return { diathesimi: true, keimeno: "Διαθέσιμη" };
 }
@@ -151,6 +168,7 @@ function arxikiIndex() {
   const inputImerominia = document.getElementById("imerominia");
   const selectOra = document.getElementById("ora");
   const inputAtoma = document.getElementById("atoma");
+  const selectTypos = document.getElementById("typos");
   const lista = document.getElementById("lista-aithouson");
   const plithos = document.getElementById("plithos");
   const errorImerominia = document.getElementById("imerominia-error");
@@ -201,8 +219,8 @@ function arxikiIndex() {
     return { epideixi: false, lathos: minimaApoServer(apotelesma.dedomena) };
   }
 
-  function dimiourgiaKartas(aithousa, imerominia, ora, atoma) {
-    const st = katastasi(aithousa, atoma);
+  function dimiourgiaKartas(aithousa, imerominia, ora, atoma, typos) {
+    const st = katastasi(aithousa, atoma, typos);
 
     const li = document.createElement("li");
     const karta = document.createElement("article");
@@ -220,6 +238,10 @@ function arxikiIndex() {
     xor.textContent = "Χωρητικότητα: " + aithousa.xoritikotita + " άτομα";
     karta.appendChild(xor);
 
+    const theseis = document.createElement("p");
+    theseis.textContent = "Ελεύθερες θέσεις: " + aithousa.seats_left + " από " + aithousa.xoritikotita;
+    karta.appendChild(theseis);
+
     const exo = document.createElement("p");
     exo.textContent = "Εξοπλισμός: " + aithousa.exoplismos.join(", ");
     karta.appendChild(exo);
@@ -235,7 +257,8 @@ function arxikiIndex() {
       syndesmos.href = "kratisi.html?aithousa=" + encodeURIComponent(aithousa.id) +
         "&imerominia=" + encodeURIComponent(imerominia) +
         "&ora=" + encodeURIComponent(ora) +
-        "&atoma=" + encodeURIComponent(atoma);
+        "&atoma=" + encodeURIComponent(atoma) +
+        "&typos=" + encodeURIComponent(typos);
       syndesmos.appendChild(document.createTextNode("Κράτηση "));
       const krifo = document.createElement("span");
       krifo.className = "sr-only";
@@ -266,6 +289,7 @@ function arxikiIndex() {
     const imerominia = inputImerominia.value;
     const ora = selectOra.value;
     const atoma = Number(inputAtoma.value);
+    const typos = egkyrosTypos(selectTypos.value);
 
     plithos.textContent = "Αναζήτηση αιθουσών…";
     const apotelesma = await fortosiAithouson(imerominia, ora);
@@ -283,15 +307,15 @@ function arxikiIndex() {
 
     let diathesimes = 0;
     apotelesma.aithouses.forEach(function (aithousa) {
-      if (katastasi(aithousa, atoma).diathesimi) {
+      if (katastasi(aithousa, atoma, typos).diathesimi) {
         diathesimes++;
       }
-      lista.appendChild(dimiourgiaKartas(aithousa, imerominia, ora, atoma));
+      lista.appendChild(dimiourgiaKartas(aithousa, imerominia, ora, atoma, typos));
     });
 
     plithos.textContent = "Διαθέσιμες αίθουσες: " + diathesimes + " από " +
       apotelesma.aithouses.length +
-      " (" + imerominia + ", " + ora + ", " + atoma + " άτομα).";
+      " (" + imerominia + ", " + ora + ", " + atoma + " άτομα, " + KEIMENO_TYPOU[typos] + ").";
   }
 
   gemismaOron(selectOra);
@@ -314,6 +338,7 @@ function arxikiKratisi() {
   /* Η σειρά των πεδίων είναι ίδια με τη σειρά στη σελίδα. */
   const pedia = {
     aithousa: document.getElementById("k-aithousa"),
+    typos: document.getElementById("k-typos"),
     onoma: document.getElementById("k-onoma"),
     email: document.getElementById("k-email"),
     mitroo: document.getElementById("k-mitroo"),
@@ -410,6 +435,11 @@ function arxikiKratisi() {
       pedia.atoma.value = atoma;
     }
 
+    const typos = params.get("typos");
+    if (typos === "private" || typos === "shared") {
+      pedia.typos.value = typos;
+    }
+
     const imerominia = params.get("imerominia") || "";
     if (/^\d{4}-\d{2}-\d{2}$/.test(imerominia) && imerominia >= simerinimeromino()) {
       pedia.imerominia.value = imerominia;
@@ -486,12 +516,14 @@ function arxikiKratisi() {
     const ora = pedia.ora.value;
     const diarkeia = Number(pedia.diarkeia.value);
     const telos = morfiOras(oraSeArithmo(ora) + diarkeia);
+    const typos = egkyrosTypos(pedia.typos.value);
 
     const perigrafi =
       aithousa.onoma + ", " + morfiImerominias(pedia.imerominia.value) +
       ", από " + ora + " έως " + telos +
       " (" + diarkeia + (diarkeia === 1 ? " ώρα" : " ώρες") + "), " +
       pedia.atoma.value + (Number(pedia.atoma.value) === 1 ? " άτομο" : " άτομα") +
+      ", " + KEIMENO_TYPOU[typos] +
       ". Στο όνομα: " + pedia.onoma.value.trim() +
       " (αριθμός μητρώου " + pedia.mitroo.value.trim() + ").";
 
@@ -553,7 +585,9 @@ function arxikiKratisi() {
           date: pedia.imerominia.value,
           time: pedia.ora.value,
           name: pedia.onoma.value.trim(),
-          email: pedia.email.value.trim()
+          email: pedia.email.value.trim(),
+          people: Number(pedia.atoma.value),
+          mode: egkyrosTypos(pedia.typos.value)
         })
       }, 0);
 
